@@ -662,7 +662,7 @@
         </div>
       </div>
 
-      <!-- หน้าย่อยที่ 2: ฟอร์ม Upload ไอเดียเมนู -->
+      <!-- หน้าย่อยที่ 2: ฟอร์ม Upload / แก้ไข ไอเดียเมนู -->
       <div id="ideas-upload-view" class="hidden">
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 max-w-2xl mx-auto">
           <div class="flex items-center gap-3 mb-5">
@@ -673,10 +673,11 @@
             >
               <i data-lucide="arrow-left" class="w-4 h-4"></i>
             </button>
-            <h2 class="text-base sm:text-lg font-bold text-slate-800">Upload ไอเดียเมนู</h2>
+            <h2 id="idea-form-title" class="text-base sm:text-lg font-bold text-slate-800">Upload ไอเดียเมนู</h2>
           </div>
 
           <form id="idea-form" onsubmit="handleUploadIdea(event)" class="space-y-4">
+            <input type="hidden" id="idea-edit-id" value="" />
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อเมนู <span class="text-rose-500">*</span></label>
               <input
@@ -689,14 +690,17 @@
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1.5">วัตถุดิบหลัก <span class="text-rose-500">*</span></label>
-              <textarea
-                id="idea-ingredients"
-                rows="3"
-                required
-                placeholder="เช่น ปลาแซลมอน, ข้าวกล้อง, ไข่ต้ม, บรอกโคลี"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none transition"
-              ></textarea>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block text-xs font-medium text-slate-600">วัตถุดิบหลัก (วัตถุดิบละ 1 บรรทัด) <span class="text-rose-500">*</span></label>
+              </div>
+              <div id="idea-ingredients-container" class="space-y-2"></div>
+              <button
+                type="button"
+                onclick="addIdeaIngredientRow('')"
+                class="w-full mt-2 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-medium text-slate-500 hover:border-brand-400 hover:text-brand-600 hover:bg-brand-50/40 transition"
+              >
+                + เพิ่มวัตถุดิบ
+              </button>
             </div>
 
             <div>
@@ -705,13 +709,16 @@
                 <div id="idea-image-preview" class="w-20 h-20 rounded-xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0">
                   <i data-lucide="image" class="w-6 h-6 text-slate-300"></i>
                 </div>
-                <input
-                  id="idea-image"
-                  type="file"
-                  accept="image/*"
-                  onchange="previewIdeaImage(this)"
-                  class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-medium file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer"
-                />
+                <div class="flex-1 min-w-0 space-y-1">
+                  <input
+                    id="idea-image"
+                    type="file"
+                    accept="image/*"
+                    onchange="previewIdeaImage(this)"
+                    class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-medium file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer"
+                  />
+                  <p id="idea-image-hint" class="hidden text-[11px] text-slate-400">หากไม่เลือกรูปใหม่ จะใช้รูปเดิม</p>
+                </div>
               </div>
             </div>
 
@@ -1418,11 +1425,99 @@
 
     // ---------- PAGE 4: MENU IDEAS ----------
     let allMenuIdeas = [];
+    let ideaIngredientsState = [''];
+    let editingIdeaExistingImage = null;
 
-    function toggleIdeaView(mode) {
+    function renderIdeaIngredients() {
+      const container = document.getElementById('idea-ingredients-container');
+      if (!container) return;
+      container.innerHTML = ideaIngredientsState.map((val, i) => `
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            value="${escapeHTML(val)}"
+            placeholder="วัตถุดิบที่ ${i + 1}"
+            oninput="updateIdeaIngredient(${i}, this.value)"
+            class="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none transition"
+          />
+          <button
+            type="button"
+            onclick="removeIdeaIngredientRow(${i})"
+            class="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition shrink-0"
+            title="ลบวัตถุดิบนี้"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function addIdeaIngredientRow(value = '') {
+      ideaIngredientsState.push(value);
+      renderIdeaIngredients();
+    }
+
+    function updateIdeaIngredient(index, value) {
+      ideaIngredientsState[index] = value;
+    }
+
+    function removeIdeaIngredientRow(index) {
+      if (ideaIngredientsState.length <= 1) {
+        ideaIngredientsState = [''];
+      } else {
+        ideaIngredientsState.splice(index, 1);
+      }
+      renderIdeaIngredients();
+    }
+
+    function parseIngredientsToLines(raw) {
+      if (!raw) return [''];
+      const lines = raw.split(/?
+/).map(s => s.trim()).filter(Boolean);
+      if (lines.length > 1) return lines;
+      const commaParts = raw.split(',').map(s => s.trim()).filter(Boolean);
+      return commaParts.length > 0 ? commaParts : [''];
+    }
+
+    function toggleIdeaView(mode, editItem = null) {
       const listView = document.getElementById('ideas-list-view');
       const uploadView = document.getElementById('ideas-upload-view');
       if (mode === 'upload') {
+        const titleEl = document.getElementById('idea-form-title');
+        const submitBtn = document.getElementById('idea-submit-btn');
+        const editIdEl = document.getElementById('idea-edit-id');
+        const nameEl = document.getElementById('idea-name');
+        const fileEl = document.getElementById('idea-image');
+        const previewEl = document.getElementById('idea-image-preview');
+        const hintEl = document.getElementById('idea-image-hint');
+
+        fileEl.value = '';
+        if (editItem) {
+          titleEl.textContent = 'แก้ไขไอเดียเมนู';
+          submitBtn.textContent = 'บันทึกการแก้ไข';
+          editIdEl.value = editItem.id;
+          nameEl.value = editItem.name || '';
+          ideaIngredientsState = parseIngredientsToLines(editItem.ingredients);
+          editingIdeaExistingImage = editItem.image_url || null;
+          if (editingIdeaExistingImage) {
+            previewEl.innerHTML = `<img src="${escapeHTML(editingIdeaExistingImage)}" class="w-full h-full object-cover" />`;
+            hintEl.classList.remove('hidden');
+          } else {
+            previewEl.innerHTML = `<i data-lucide="image" class="w-6 h-6 text-slate-300"></i>`;
+            hintEl.classList.add('hidden');
+          }
+        } else {
+          titleEl.textContent = 'Upload ไอเดียเมนู';
+          submitBtn.textContent = 'บันทึกไอเดียเมนู';
+          editIdEl.value = '';
+          nameEl.value = '';
+          ideaIngredientsState = [''];
+          editingIdeaExistingImage = null;
+          previewEl.innerHTML = `<i data-lucide="image" class="w-6 h-6 text-slate-300"></i>`;
+          hintEl.classList.add('hidden');
+        }
+        renderIdeaIngredients();
         listView.classList.add('hidden');
         uploadView.classList.remove('hidden');
       } else {
@@ -1432,11 +1527,21 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function openEditMenuIdea(id) {
+      const item = allMenuIdeas.find(x => String(x.id) === String(id));
+      if (!item) return;
+      toggleIdeaView('upload', item);
+    }
+
     function previewIdeaImage(input) {
       const preview = document.getElementById('idea-image-preview');
       const file = input.files && input.files[0];
       if (!file) {
-        preview.innerHTML = `<i data-lucide="image" class="w-6 h-6 text-slate-300"></i>`;
+        if (editingIdeaExistingImage) {
+          preview.innerHTML = `<img src="${escapeHTML(editingIdeaExistingImage)}" class="w-full h-full object-cover" />`;
+        } else {
+          preview.innerHTML = `<i data-lucide="image" class="w-6 h-6 text-slate-300"></i>`;
+        }
         if (window.lucide) lucide.createIcons();
         return;
       }
@@ -1484,22 +1589,31 @@
         return;
       }
 
-      listEl.innerHTML = filtered.map(item => `
-        <div class="flex items-center gap-3.5 py-3.5">
+      listEl.innerHTML = filtered.map(item => {
+        const lines = parseIngredientsToLines(item.ingredients).filter(x => x && x.trim());
+        const ingHTML = lines.map(l => `<div>• ${escapeHTML(l)}</div>`).join('');
+        return `
+        <div class="flex items-start gap-3.5 py-3.5">
           <div class="w-16 h-16 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-200/70">
             ${item.image_url
               ? `<img src="${escapeHTML(item.image_url)}" alt="${escapeHTML(item.name)}" class="w-full h-full object-cover" />`
               : `<i data-lucide="utensils" class="w-5 h-5 text-slate-300"></i>`}
           </div>
-          <div class="flex-1 min-w-0">
+          <div class="flex-1 min-w-0 cursor-pointer" onclick="openEditMenuIdea('${item.id}')">
             <div class="font-semibold text-sm text-slate-800 truncate">${escapeHTML(item.name)}</div>
-            <div class="text-xs text-slate-500 mt-0.5 line-clamp-2">วัตถุดิบ: ${escapeHTML(item.ingredients)}</div>
+            <div class="text-xs text-slate-500 mt-1 space-y-0.5">${ingHTML}</div>
           </div>
-          <button type="button" onclick="deleteMenuIdea('${item.id}')" class="p-2 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition shrink-0" title="ลบเมนู">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="openEditMenuIdea('${item.id}')" class="p-2 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition" title="แก้ไขเมนู">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="deleteMenuIdea('${item.id}')" class="p-2 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition" title="ลบเมนู">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       if (window.lucide) lucide.createIcons();
     }
@@ -1507,15 +1621,23 @@
     async function handleUploadIdea(e) {
       e.preventDefault();
       const btn = document.getElementById('idea-submit-btn');
+      const editId = document.getElementById('idea-edit-id').value;
       const name = document.getElementById('idea-name').value.trim();
-      const ingredients = document.getElementById('idea-ingredients').value.trim();
+      const cleanedIngredients = ideaIngredientsState.map(s => s.trim()).filter(Boolean);
       const file = document.getElementById('idea-image').files[0];
+
+      if (cleanedIngredients.length === 0) {
+        showToast('กรุณากรอกวัตถุดิบหลักอย่างน้อย 1 รายการ');
+        return;
+      }
+
+      const ingredients = cleanedIngredients.join('\n');
 
       btn.disabled = true;
       btn.textContent = 'กำลังบันทึก...';
 
       try {
-        let imageUrl = null;
+        let imageUrl = editingIdeaExistingImage;
         if (file) {
           const ext = file.name.split('.').pop() || 'jpg';
           const filePath = `ideas/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
@@ -1530,21 +1652,29 @@
           imageUrl = pub?.publicUrl || null;
         }
 
-        const { error: insertError } = await supabaseClient
-          .from('menu_ideas')
-          .insert([{ name, ingredients, image_url: imageUrl }]);
-        if (insertError) throw insertError;
+        if (editId) {
+          const { error: updateError } = await supabaseClient
+            .from('menu_ideas')
+            .update({ name, ingredients, image_url: imageUrl })
+            .eq('id', editId);
+          if (updateError) throw updateError;
+          showToast('แก้ไขไอเดียเมนูเรียบร้อยแล้ว');
+        } else {
+          const { error: insertError } = await supabaseClient
+            .from('menu_ideas')
+            .insert([{ name, ingredients, image_url: imageUrl }]);
+          if (insertError) throw insertError;
+          showToast('บันทึกไอเดียเมนูเรียบร้อยแล้ว');
+        }
 
         document.getElementById('idea-form').reset();
-        document.getElementById('idea-image-preview').innerHTML = `<i data-lucide="image" class="w-6 h-6 text-slate-300"></i>`;
-        showToast('บันทึกไอเดียเมนูเรียบร้อยแล้ว');
         toggleIdeaView('list');
         await loadMenuIdeas();
       } catch (err) {
         showToast('บันทึกไม่สำเร็จ: ' + (err.message || 'error'));
       } finally {
         btn.disabled = false;
-        btn.textContent = 'บันทึกไอเดียเมนู';
+        btn.textContent = editId ? 'บันทึกการแก้ไข' : 'บันทึกไอเดียเมนู';
       }
     }
 
