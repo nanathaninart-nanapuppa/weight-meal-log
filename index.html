@@ -1470,15 +1470,15 @@
       }
       renderIdeaIngredients();
     }
-
-          const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-
-?
-/).map(s => s.trim()).filter(Boolean);
+  
+    function parseIngredientsToLines(raw) {
+      if (!raw) return [''];
+      const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (lines.length > 1) return lines;
       const commaParts = raw.split(',').map(s => s.trim()).filter(Boolean);
       return commaParts.length > 0 ? commaParts : [''];
     }
+
 
     function toggleIdeaView(mode, editItem = null) {
       const listView = document.getElementById('ideas-list-view');
