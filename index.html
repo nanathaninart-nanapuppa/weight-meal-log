@@ -1471,9 +1471,8 @@
       renderIdeaIngredients();
     }
 
-    function parseIngredientsToLines(raw) {
-      if (!raw) return [''];
-      const lines = raw.split(/
+          const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
 ?
 /).map(s => s.trim()).filter(Boolean);
       if (lines.length > 1) return lines;
