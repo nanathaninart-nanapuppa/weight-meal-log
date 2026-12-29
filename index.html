@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weight & Meal Log - บันทึกน้ำหนักและอาหาร</title>
+
+  <!-- Google Font: Prompt (Thai-friendly modern font) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              200: '#99F6E4',
+              500: '#14B8A6',
+              600: '#0D9488',
+              700: '#0F766E',
+            },
+            period: {
+              50: '#FFF1F2',
+              100: '#FFE4E6',
+              500: '#F43F5E',
+              600: '#E11D48',
+            },
+            exercise: {
+              50: '#FFFBEB',
+              100: '#FEF3C7',
+              500: '#F59E0B',
+              600: '#D97706',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    html, body {
+      font-family: 'Prompt', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+
+    /* Smooth transitions */
+    .view-section {
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Hide scrollbar for calendar mobile wrapper if needed */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Toast animation */
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== PERSISTENT TOP NAVIGATION ==================== -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5 shrink-0 cursor-pointer" onclick="switchPage('calendar')">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/20">
+          <i data-lucide="scale" class="w-5 h-5"></i>
+        </div>
+        <div class="leading-tight hidden sm:block">
+          <div class="text-sm font-bold text-slate-800 tracking-tight">Weight &amp; Meal Log</div>
+          <div class="text-[11px] text-slate-400">บันทึกน้ำหนักและอาหาร</div>
+        </div>
+      </div>
+
+      <!-- 3 Persistent Menu Tabs (Exact same position across all pages) -->
+      <nav aria-label="Main navigation" class="flex items-center bg-slate-100/90 p-1 rounded-2xl border border-slate-200/60 overflow-x-auto no-scrollbar">
+        <button
+          id="nav-calendar"
+          onclick="switchPage('calendar')"
+          class="nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200"
+        >
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span>Weight and Meal</span>
+        </button>
+        <button
+          id="nav-update"
+          onclick="openUpdateForDate(selectedDate)"
+          class="nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200"
+        >
+          <i data-lucide="square-pen" class="w-4 h-4"></i>
+          <span>Update Data</span>
+        </button>
+        <button
+          id="nav-dashboard"
+          onclick="switchPage('dashboard')"
+          class="nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200"
+        >
+          <i data-lucide="line-chart" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT CONTAINER ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ================================================================
+         PAGE 1: WEIGHT AND MEAL (CALENDAR VIEW)
+         ================================================================ -->
+    <section id="page-calendar" class="view-section space-y-5">
+      <!-- Calendar Top Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <!-- Month / Year Navigator -->
+        <div class="flex items-center justify-between sm:justify-start gap-3">
+          <button
+            onclick="changeCalendarMonth(-1)"
+            class="w-10 h-10 rounded-xl border border-slate-200 hover:bg-slate-50 active:scale-95 flex items-center justify-center text-slate-600 transition"
+            aria-label="เดือนก่อนหน้า"
+          >
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <div class="text-center min-w-[170px]">
+            <h1 id="calendar-month-title" class="text-lg sm:text-xl font-bold text-slate-800">ธันวาคม 2569</h1>
+            <p id="calendar-month-subtitle" class="text-xs text-slate-400">บันทึกแล้ว 0 วัน ในเดือนนี้</p>
+          </div>
+          <button
+            onclick="changeCalendarMonth(1)"
+            class="w-10 h-10 rounded-xl border border-slate-200 hover:bg-slate-50 active:scale-95 flex items-center justify-center text-slate-600 transition"
+            aria-label="เดือนถัดไป"
+          >
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>
+          <button
+            onclick="goToTodayMonth()"
+            class="hidden md:inline-flex items-center px-3 py-2 rounded-xl text-xs font-medium text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200/70 transition"
+          >
+            เดือนปัจจุบัน
+          </button>
+        </div>
+
+        <!-- Legend & Update Data Button -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-3">
+          <div class="flex items-center gap-3 text-xs text-slate-500">
+            <span class="inline-flex items-center gap-1">
+              <span class="w-5 h-5 rounded-md bg-exercise-50 text-exercise-600 flex items-center justify-center border border-exercise-100">
+                <i data-lucide="dumbbell" class="w-3 h-3"></i>
+              </span>
+              ออกกำลังกาย
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="w-5 h-5 rounded-md bg-period-50 text-period-500 flex items-center justify-center border border-period-100">
+                <i data-lucide="droplet" class="w-3 h-3"></i>
+              </span>
+              ประจำเดือน
+            </span>
+          </div>
+
+          <button
+            onclick="openUpdateForDate(getTodayISO())"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-sm font-medium shadow-sm shadow-brand-600/20 transition"
+          >
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Update Data</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Calendar Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <!-- Day of Week Header -->
+        <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200/80 text-center">
+          <div class="py-3 text-xs font-semibold text-rose-500">อา.</div>
+          <div class="py-3 text-xs font-semibold text-slate-600">จ.</div>
+          <div class="py-3 text-xs font-semibold text-slate-600">อ.</div>
+          <div class="py-3 text-xs font-semibold text-slate-600">พ.</div>
+          <div class="py-3 text-xs font-semibold text-slate-600">พฤ.</div>
+          <div class="py-3 text-xs font-semibold text-slate-600">ศ.</div>
+          <div class="py-3 text-xs font-semibold text-indigo-500">ส.</div>
+        </div>
+
+        <!-- Calendar Grid Days -->
+        <div class="overflow-x-auto">
+          <div id="calendar-grid" class="grid grid-cols-7 min-w-[700px] divide-x divide-y divide-slate-100">
+            <!-- Dynamically rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-400 text-center">
+        💡 คลิกที่ช่องวันที่ใดก็ได้เพื่อเพิ่มหรือแก้ไขข้อมูลน้ำหนัก อาหาร การออกกำลังกาย และรอบเดือนของวันนั้น
+      </p>
+    </section>
+
+    <!-- ================================================================
+         PAGE 2: UPDATE DATA (FORM VIEW)
+         ================================================================ -->
+    <section id="page-update" class="view-section hidden space-y-6">
+      <!-- Page Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button
+            onclick="switchPage('calendar')"
+            class="w-10 h-10 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-600 shadow-sm transition shrink-0"
+            title="กลับหน้าปฏิทิน"
+          >
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-800">บันทึกข้อมูลประจำวัน (Update Data)</h1>
+            <p id="update-date-label" class="text-xs text-slate-500">เลือกวันที่ต้องการบันทึกหรือแก้ไขข้อมูล</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button
+            type="button"
+            onclick="deleteCurrentEntry()"
+            id="btn-delete-entry"
+            class="hidden items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-sm font-medium transition"
+          >
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>ลบข้อมูลวันนี้ออก</span>
+          </button>
+          <button
+            type="button"
+            onclick="saveFormData()"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-sm font-semibold shadow-sm shadow-brand-600/20 transition"
+          >
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>บันทึกข้อมูล (Save)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Top Card: Basic Info (วันที่, เวลาบันทึก, น้ำหนัก on clean non-overlapping row) -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-base font-semibold text-slate-800">ข้อมูลพื้นฐาน</h2>
+        </div>
+
+        <!-- STRICT NON-OVERLAPPING ROW: วันที่ + เวลาบันทึก + น้ำหนัก -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <!-- Field 1 & 2 grouped on same line even on narrow widths -->
+          <div class="md:col-span-8 grid grid-cols-2 gap-4 min-w-0">
+            <div class="min-w-0">
+              <label for="input-date" class="block text-xs font-medium text-slate-600 mb-1.5">วันที่</label>
+              <input
+                type="date"
+                id="input-date"
+                onchange="onFormDateChange(this.value)"
+                class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm transition"
+              />
+            </div>
+            <div class="min-w-0">
+              <label for="input-time" class="block text-xs font-medium text-slate-600 mb-1.5">เวลาบันทึก</label>
+              <input
+                type="time"
+                id="input-time"
+                class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm transition"
+              />
+            </div>
+          </div>
+
+          <!-- Field 3: น้ำหนัก -->
+          <div class="md:col-span-4 min-w-0">
+            <label for="input-weight" class="block text-xs font-medium text-slate-600 mb-1.5">น้ำหนัก (กิโลกรัม)</label>
+            <div class="relative">
+              <input
+                type="number"
+                step="0.1"
+                min="20"
+                max="300"
+                id="input-weight"
+                placeholder="เช่น 58.4"
+                class="w-full min-w-0 pl-3.5 pr-12 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm font-semibold text-brand-700 transition"
+              />
+              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 pointer-events-none">kg</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Middle Section: Meals (3 Main Meals Aligned Side-by-Side) -->
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
+              <i data-lucide="utensils" class="w-4 h-4"></i>
+            </span>
+            <h2 class="text-base font-semibold text-slate-800">บันทึกมื้ออาหาร</h2>
+            <span class="text-xs text-slate-400">(สูงสุด 10 รายการ และ 10 รูปต่อมื้อ)</span>
+          </div>
+          <button
+            type="button"
+            onclick="addSubMeal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-brand-300 text-brand-700 hover:bg-brand-50 text-xs sm:text-sm font-medium shadow-sm transition"
+          >
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>+ เพิ่มมื้อย่อย</span>
+          </button>
+        </div>
+
+        <!-- 3 Main Meals Grid (Aligned on same horizontal baseline) -->
+        <div id="main-meals-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+          <!-- Rendered by JS: มื้อเช้า, มื้อเที่ยง, มื้อเย็น -->
+        </div>
+
+        <!-- Sub-meals Container -->
+        <div id="sub-meals-container" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch hidden">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Bottom Card: Period & Exercise Tracking (All Optional) -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
+              <i data-lucide="heart-pulse" class="w-4 h-4"></i>
+            </span>
+            <h2 class="text-base font-semibold text-slate-800">สุขภาพและการออกกำลังกาย</h2>
+          </div>
+          <span class="text-xs text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">ทุกช่องไม่บังคับ (Optional)</span>
+        </div>
+
+        <!-- Top Checkboxes: Period & Exercised -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Period Checkbox -->
+          <label class="flex items-center gap-3 p-4 rounded-xl border border-slate-200 hover:border-period-500/50 cursor-pointer transition select-none has-[:checked]:bg-period-50/70 has-[:checked]:border-period-500/50">
+            <input
+              type="checkbox"
+              id="check-period"
+              class="w-5 h-5 rounded border-slate-300 text-period-500 focus:ring-period-500 accent-rose-500 cursor-pointer"
+            />
+            <div class="w-9 h-9 rounded-xl bg-period-100 text-period-500 flex items-center justify-center shrink-0">
+              <i data-lucide="droplet" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-semibold text-slate-800">เป็นช่วงประจำเดือน</div>
+              <div class="text-xs text-slate-500">แสดงสัญลักษณ์หยดเลือดบนปฏิทิน</div>
+            </div>
+          </label>
+
+          <!-- Exercise Checkbox -->
+          <label class="flex items-center gap-3 p-4 rounded-xl border border-slate-200 hover:border-exercise-500/50 cursor-pointer transition select-none has-[:checked]:bg-exercise-50/70 has-[:checked]:border-exercise-500/50">
+            <input
+              type="checkbox"
+              id="check-exercise"
+              onchange="toggleExerciseSection(this.checked)"
+              class="w-5 h-5 rounded border-slate-300 text-exercise-500 focus:ring-exercise-500 accent-amber-500 cursor-pointer"
+            />
+            <div class="w-9 h-9 rounded-xl bg-exercise-100 text-exercise-600 flex items-center justify-center shrink-0">
+              <i data-lucide="dumbbell" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-semibold text-slate-800">วันนี้ออกกำลังกาย</div>
+              <div class="text-xs text-slate-500">เลือกประเภทและรายละเอียดด้านล่าง</div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Expandable Nested Exercise Options -->
+        <div id="exercise-details-section" class="hidden pt-2 border-t border-slate-100">
+          <p class="text-xs font-medium text-slate-500 mb-3">เลือกรูปแบบการออกกำลังกาย (ระบุหรือไม่ก็ได้):</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+            <!-- 1. วิ่ง | เดิน -->
+            <div class="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/40">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="ex-run-check" onchange="toggleExField('ex-run-fields', this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
+                <span class="text-sm font-semibold text-slate-700">🏃 วิ่ง | เดิน</span>
+              </label>
+              <div id="ex-run-fields" class="hidden grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] text-slate-500 mb-1">กิโลเมตร</label>
+                  <input type="number" step="0.1" id="ex-run-km" placeholder="เช่น 5.0" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-500 mb-1">นาที</label>
+                  <input type="number" id="ex-run-min" placeholder="เช่น 40" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Dance -->
+            <div class="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/40">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="ex-dance-check" onchange="toggleExField('ex-dance-fields', this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
+                <span class="text-sm font-semibold text-slate-700">💃 Dance</span>
+              </label>
+              <div id="ex-dance-fields" class="hidden">
+                <label class="block text-[11px] text-slate-500 mb-1">กี่นาที</label>
+                <input type="number" id="ex-dance-min" placeholder="เช่น 30" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+              </div>
+            </div>
+
+            <!-- 3. Kettlebell -->
+            <div class="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/40">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="ex-kb-check" onchange="toggleExField('ex-kb-fields', this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
+                <span class="text-sm font-semibold text-slate-700">🏋️ Kettlebell</span>
+              </label>
+              <div id="ex-kb-fields" class="hidden grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] text-slate-500 mb-1">กี่ท่า</label>
+                  <input type="number" id="ex-kb-moves" placeholder="เช่น 4" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-500 mb-1">ท่าละกี่เซต</label>
+                  <input type="number" id="ex-kb-sets" placeholder="เช่น 3" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Sit Up -->
+            <div class="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/40">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="ex-situp-check" onchange="toggleExField('ex-situp-fields', this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
+                <span class="text-sm font-semibold text-slate-700">🤸 Sit Up</span>
+              </label>
+              <div id="ex-situp-fields" class="hidden grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] text-slate-500 mb-1">กี่ท่า</label>
+                  <input type="number" id="ex-situp-moves" placeholder="เช่น 2" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-500 mb-1">ท่าละกี่เซต</label>
+                  <input type="number" id="ex-situp-sets" placeholder="เช่น 3" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Planking -->
+            <div class="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/40">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="ex-plank-check" onchange="toggleExField('ex-plank-fields', this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
+                <span class="text-sm font-semibold text-slate-700">🧘 Planking</span>
+              </label>
+              <div id="ex-plank-fields" class="hidden">
+                <label class="block text-[11px] text-slate-500 mb-1">กี่นาที</label>
+                <input type="number" step="0.5" id="ex-plank-min" placeholder="เช่น 3" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+              </div>
+            </div>
+
+            <!-- 6. อื่นๆ -->
+            <div class="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/40">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="ex-other-check" onchange="toggleExField('ex-other-fields', this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
+                <span class="text-sm font-semibold text-slate-700">✨ อื่นๆ</span>
+              </label>
+              <div id="ex-other-fields" class="hidden">
+                <label class="block text-[11px] text-slate-500 mb-1">ระบุรายละเอียด</label>
+                <input type="text" id="ex-other-text" placeholder="เช่น โยคะ 30 นาที, ปั่นจักรยาน" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-brand-500" />
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Action Bar -->
+      <div class="flex justify-end gap-3 pb-6">
+        <button
+          type="button"
+          onclick="switchPage('calendar')"
+          class="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-sm font-medium transition"
+        >
+          ยกเลิก
+        </button>
+        <button
+          type="button"
+          onclick="saveFormData()"
+          class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-sm font-semibold shadow-sm shadow-brand-600/20 transition"
+        >
+          <i data-lucide="save" class="w-4 h-4"></i>
+          <span>บันทึกข้อมูล (Save)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 3: DASHBOARD (ANALYTICS VIEW)
+         ================================================================ -->
+    <section id="page-dashboard" class="view-section hidden space-y-6">
+      <!-- Filter Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-medium text-slate-400 mr-1">มุมมองข้อมูล:</span>
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/60">
+            <button onclick="setDashFilter('month')" id="filter-btn-month" class="dash-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">เดือน</button>
+            <button onclick="setDashFilter('quarter')" id="filter-btn-quarter" class="dash-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">Quarter</button>
+            <button onclick="setDashFilter('year')" id="filter-btn-year" class="dash-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">ปี</button>
+            <button onclick="setDashFilter('range')" id="filter-btn-range" class="dash-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium transition">ช่วงวันที่</button>
+          </div>
+        </div>
+
+        <!-- Contextual Pickers -->
+        <div id="dash-contextual-pickers" class="flex flex-wrap items-center gap-3">
+          <!-- Month Picker -->
+          <div id="picker-month" class="flex items-center gap-2">
+            <select id="dash-month-select" onchange="renderDashboard()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-700 outline-none focus:border-brand-500">
+              <option value="2026-10">ตุลาคม 2569</option>
+              <option value="2026-11">พฤศจิกายน 2569</option>
+              <option value="2026-12" selected>ธันวาคม 2569</option>
+            </select>
+          </div>
+
+          <!-- Quarter Picker -->
+          <div id="picker-quarter" class="hidden items-center gap-2">
+            <select id="dash-quarter-select" onchange="renderDashboard()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-700 outline-none focus:border-brand-500">
+              <option value="2026-Q4" selected>Q4 / 2569 (ต.ค. - ธ.ค.)</option>
+              <option value="2026-Q3">Q3 / 2569 (ก.ค. - ก.ย.)</option>
+              <option value="2026-Q2">Q2 / 2569 (เม.ย. - มิ.ย.)</option>
+              <option value="2026-Q1">Q1 / 2569 (ม.ค. - มี.ค.)</option>
+            </select>
+          </div>
+
+          <!-- Year Picker -->
+          <div id="picker-year" class="hidden items-center gap-2">
+            <select id="dash-year-select" onchange="renderDashboard()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-700 outline-none focus:border-brand-500">
+              <option value="2026" selected>ปี 2569 (2026)</option>
+              <option value="2025">ปี 2568 (2025)</option>
+            </select>
+          </div>
+
+          <!-- Custom Date Range Picker -->
+          <div id="picker-range" class="hidden flex-wrap items-center gap-2">
+            <input type="date" id="dash-range-start" value="2026-11-15" onchange="renderDashboard()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none focus:border-brand-500" />
+            <span class="text-xs text-slate-400">ถึง</span>
+            <input type="date" id="dash-range-end" value="2026-12-29" onchange="renderDashboard()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm outline-none focus:border-brand-500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Summary KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 1. น้ำหนักล่าสุด -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-medium text-slate-500">น้ำหนักล่าสุด</span>
+            <span class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+              <i data-lucide="scale" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpi-latest" class="text-2xl sm:text-3xl font-bold text-slate-800">-</span>
+            <span class="text-xs font-medium text-slate-400">kg</span>
+          </div>
+          <div id="kpi-latest-diff" class="text-xs mt-1.5 text-slate-400">เทียบกับครั้งก่อน</div>
+        </div>
+
+        <!-- 2. น้ำหนักเฉลี่ย -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-medium text-slate-500">น้ำหนักเฉลี่ย</span>
+            <span class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+              <i data-lucide="activity" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpi-avg" class="text-2xl sm:text-3xl font-bold text-slate-800">-</span>
+            <span class="text-xs font-medium text-slate-400">kg</span>
+          </div>
+          <div id="kpi-count" class="text-xs mt-1.5 text-slate-400">จากทั้งหมด 0 รายการ</div>
+        </div>
+
+        <!-- 3. น้ำหนักมากที่สุด -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-medium text-slate-500">น้ำหนักมากที่สุด</span>
+            <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
+              <i data-lucide="trending-up" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpi-max" class="text-2xl sm:text-3xl font-bold text-slate-800">-</span>
+            <span class="text-xs font-medium text-slate-400">kg</span>
+          </div>
+          <div id="kpi-max-date" class="text-xs mt-1.5 text-slate-400">-</div>
+        </div>
+
+        <!-- 4. น้ำหนักน้อยที่สุด -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-medium text-slate-500">น้ำหนักน้อยที่สุด</span>
+            <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="trending-down" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpi-min" class="text-2xl sm:text-3xl font-bold text-slate-800">-</span>
+            <span class="text-xs font-medium text-slate-400">kg</span>
+          </div>
+          <div id="kpi-min-date" class="text-xs mt-1.5 text-slate-400">-</div>
+        </div>
+      </div>
+
+      <!-- Weight Trend Chart Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-slate-800">กราฟเทรนด์น้ำหนัก</h2>
+            <p id="chart-subtitle" class="text-xs text-slate-400">แสดงข้อมูลรายวัน</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="text-rose-500 font-bold">▲</span> เพิ่มขึ้น</span>
+            <span class="inline-flex items-center gap-1"><span class="text-emerald-600 font-bold">▼</span> ลดลง</span>
+            <span class="inline-flex items-center gap-1"><span class="text-slate-400 font-bold">•</span> เท่าเดิม</span>
+          </div>
+        </div>
+
+        <div class="relative w-full h-[300px] sm:h-[340px]">
+          <canvas id="weightChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Trend Breakdown Table -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-800">รายละเอียดการเปลี่ยนแปลงน้ำหนัก</h3>
+          <span id="table-unit-label" class="text-xs text-slate-400">รายวัน</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+              <tr>
+                <th class="px-5 py-3 font-medium">ช่วงเวลา / วันที่</th>
+                <th class="px-5 py-3 font-medium text-right">น้ำหนัก (kg)</th>
+                <th class="px-5 py-3 font-medium text-center">จำนวนมื้ออาหาร</th>
+                <th class="px-5 py-3 font-medium text-right">เทียบก่อนหน้า</th>
+                <th class="px-5 py-3 font-medium text-center">กิจกรรม</th>
+              </tr>
+            </thead>
+            <tbody id="trend-table-body" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div class="toast-enter flex items-center gap-2.5 bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-lg text-sm font-medium">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toast-message">บันทึกข้อมูลเรียบร้อยแล้ว</span>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION ==================== -->
+  <script>
+    // ---------- CONSTANTS & STATE ----------
+    const STORAGE_KEY = 'weight_meal_log_data_v1';
+    const THAI_MONTHS = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+    const THAI_MONTHS_SHORT = [
+      'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+      'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+    ];
+
+    let appData = {}; // Key: 'YYYY-MM-DD' -> Entry object
+    let currentViewYear = 2026;
+    let currentViewMonth = 11; // 0-indexed: 11 = December
+    let selectedDate = '2026-12-29';
+    let currentPage = 'calendar';
+    let dashFilterMode = 'month';
+    let weightChartInstance = null;
+
+    // Temporary form state for meals (so adding/removing items & images is reactive)
+    let formMealsState = {
+      breakfast: { label: 'มื้อเช้า', icon: 'sunrise', time: '07:30', items: [], photos: [] },
+      lunch:     { label: 'มื้อเที่ยง (มื้อกลางวัน)', icon: 'sun', time: '12:15', items: [], photos: [] },
+      dinner:    { label: 'มื้อเย็น', icon: 'moon', time: '18:30', items: [], photos: [] },
+      subMeals:  [] // Array of { id, name, time, items, photos }
+    };
+
+    // ---------- SEED REALISTIC THAI SAMPLE DATA (OCT - DEC 2026) ----------
+    function getDefaultSeedData() {
+      const data = {};
+      const samples = [
+        // October 2026
+        { d: '2026-10-02', t: '07:20', w: 60.8, ex: true, p: false, run: [4.0, 32] },
+        { d: '2026-10-05', t: '07:35', w: 60.5, ex: true, p: false, dance: 30 },
+        { d: '2026-10-08', t: '07:15', w: 60.6, ex: false, p: false },
+        { d: '2026-10-11', t: '08:00', w: 60.2, ex: true, p: false, kb: [4, 3] },
+        { d: '2026-10-15', t: '07:30', w: 60.4, ex: false, p: true },
+        { d: '2026-10-16', t: '07:25', w: 60.7, ex: false, p: true },
+        { d: '2026-10-17', t: '07:40', w: 60.5, ex: false, p: true },
+        { d: '2026-10-20', t: '07:20', w: 60.0, ex: true, p: false, run: [5.0, 40] },
+        { d: '2026-10-24', t: '07:50', w: 59.8, ex: true, p: false, plank: 2 },
+        { d: '2026-10-28', t: '07:30', w: 59.9, ex: true, p: false, situp: [2, 3] },
+        // November 2026
+        { d: '2026-11-01', t: '07:45', w: 59.6, ex: true, p: false, run: [4.5, 35] },
+        { d: '2026-11-04', t: '07:20', w: 59.4, ex: false, p: false },
+        { d: '2026-11-07', t: '07:30', w: 59.5, ex: true, p: false, dance: 40 },
+        { d: '2026-11-10', t: '07:15', w: 59.2, ex: true, p: false, kb: [5, 3] },
+        { d: '2026-11-14', t: '08:00', w: 59.7, ex: false, p: true },
+        { d: '2026-11-15', t: '07:55', w: 59.8, ex: false, p: true },
+        { d: '2026-11-16', t: '07:30', w: 59.4, ex: false, p: true },
+        { d: '2026-11-19', t: '07:25', w: 59.1, ex: true, p: false, run: [5.2, 42] },
+        { d: '2026-11-23', t: '07:30', w: 58.9, ex: true, p: false, situp: [3, 3], plank: 3 },
+        { d: '2026-11-26', t: '07:20', w: 59.0, ex: false, p: false },
+        { d: '2026-11-29', t: '07:40', w: 58.8, ex: true, p: false, other: 'โยคะ 45 นาที' },
+        // December 2026
+        { d: '2026-12-01', t: '07:25', w: 58.9, ex: true, p: false, run: [4.2, 34] },
+        { d: '2026-12-03', t: '07:30', w: 58.7, ex: false, p: false },
+        { d: '2026-12-05', t: '07:45', w: 58.6, ex: true, p: false, dance: 35 },
+        { d: '2026-12-08', t: '07:20', w: 58.4, ex: true, p: false, kb: [4, 3], plank: 2.5 },
+        { d: '2026-12-10', t: '07:35', w: 58.5, ex: false, p: false },
+        { d: '2026-12-13', t: '08:00', w: 58.8, ex: false, p: true },
+        { d: '2026-12-14', t: '07:40', w: 59.0, ex: false, p: true },
+        { d: '2026-12-15', t: '07:30', w: 58.7, ex: false, p: true },
+        { d: '2026-12-18', t: '07:15', w: 58.3, ex: true, p: false, run: [5.5, 43] },
+        { d: '2026-12-21', t: '07:30', w: 58.1, ex: true, p: false, situp: [2, 3], plank: 3 },
+        { d: '2026-12-24', t: '07:50', w: 58.4, ex: false, p: false },
+        { d: '2026-12-26', t: '07:30', w: 58.2, ex: true, p: false, dance: 30 },
+        { d: '2026-12-28', t: '07:25', w: 58.0, ex: true, p: false, run: [5.0, 38] },
+        { d: '2026-12-29', t: '07:30', w: 57.9, ex: true, p: false, kb: [4, 3], plank: 3 }
+      ];
+
+      samples.forEach(s => {
+        data[s.d] = {
+          date: s.d,
+          time: s.t,
+          weight: s.w,
+          isPeriod: s.p,
+          isExercised: s.ex,
+          exercises: {
+            run: { checked: !!s.run, km: s.run ? s.run[0] : '', min: s.run ? s.run[1] : '' },
+            dance: { checked: !!s.dance, min: s.dance || '' },
+            kettlebell: { checked: !!s.kb, moves: s.kb ? s.kb[0] : '', sets: s.kb ? s.kb[1] : '' },
+            situp: { checked: !!s.situp, moves: s.situp ? s.situp[0] : '', sets: s.situp ? s.situp[1] : '' },
+            plank: { checked: !!s.plank, min: s.plank || '' },
+            other: { checked: !!s.other, text: s.other || '' }
+          },
+          meals: {
+            breakfast: { time: '07:45', items: ['ไข่ต้ม 2 ฟอง', 'ขนมปังโฮลวีต 2 แผ่น', 'กาแฟดำไม่หวาน'], photos: [] },
+            lunch: { time: '12:15', items: ['ข้าวกล้อง 1 ทัพพี', 'อกไก่ผัดพริกไทยดำ'], photos: [] },
+            dinner: { time: '18:30', items: ['สลัดผักรวมทูน่า', 'น้ำสลัดงาญี่ปุ่น'], photos: [] },
+            subMeals: []
+          }
+        };
+      });
+      return data;
+    }
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          appData = JSON.parse(saved);
+        } else {
+          appData = getDefaultSeedData();
+          saveDataToStorage();
+        }
+      } catch (e) {
+        appData = getDefaultSeedData();
+      }
+    }
+
+    function saveDataToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        console.warn('localStorage limit reached or unavailable', e);
+      }
+    }
+
+    // ---------- HELPERS ----------
+    function getTodayISO() {
+      return '2026-12-29';
+    }
+
+    function formatThaiDateFull(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      return `${d} ${THAI_MONTHS[m - 1]} ${y + 543}`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2800);
+    }
+
+    // ---------- NAVIGATION ----------
+    function switchPage(page) {
+      currentPage = page;
+      document.getElementById('page-calendar').classList.toggle('hidden', page !== 'calendar');
+      document.getElementById('page-update').classList.toggle('hidden', page !== 'update');
+      document.getElementById('page-dashboard').classList.toggle('hidden', page !== 'dashboard');
+
+      // Update active tab styles
+      ['calendar', 'update', 'dashboard'].forEach(p => {
+        const btn = document.getElementById(`nav-${p}`);
+        if (p === page) {
+          btn.className = 'nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 bg-white text-brand-700 shadow-sm';
+        } else {
+          btn.className = 'nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200 text-slate-600 hover:text-slate-900 hover:bg-white/60';
+        }
+      });
+
+      if (page === 'calendar') {
+        renderCalendar();
+      } else if (page === 'dashboard') {
+        renderDashboard();
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ---------- PAGE 1: CALENDAR ----------
+    function changeCalendarMonth(delta) {
+      currentViewMonth += delta;
+      if (currentViewMonth < 0) {
+        currentViewMonth = 11;
+        currentViewYear--;
+      } else if (currentViewMonth > 11) {
+        currentViewMonth = 0;
+        currentViewYear++;
+      }
+      renderCalendar();
+    }
+
+    function goToTodayMonth() {
+      currentViewYear = 2026;
+      currentViewMonth = 11; // December 2026
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const titleEl = document.getElementById('calendar-month-title');
+      const subtitleEl = document.getElementById('calendar-month-subtitle');
+      const grid = document.getElementById('calendar-grid');
+
+      titleEl.textContent = `${THAI_MONTHS[currentViewMonth]} ${currentViewYear + 543}`;
+
+      const firstDay = new Date(currentViewYear, currentViewMonth, 1).getDay(); // 0 = Sun
+      const daysInMonth = new Date(currentViewYear, currentViewMonth + 1, 0).getDate();
+
+      let html = '';
+      let loggedCount = 0;
+
+      // Blank leading cells
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="min-h-[104px] bg-slate-50/50 p-2"></div>`;
+      }
+
+      const todayISO = getTodayISO();
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const mm = String(currentViewMonth + 1).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        const iso = `${currentViewYear}-${mm}-${dd}`;
+        const entry = appData[iso];
+        const isToday = iso === todayISO;
+
+        if (entry) loggedCount++;
+
+        const dayOfWeek = (firstDay + day - 1) % 7;
+        const dayTextColor = dayOfWeek === 0 ? 'text-rose-500' : (dayOfWeek === 6 ? 'text-indigo-500' : 'text-slate-700');
+
+        let cellInner = '';
+        if (entry) {
+          // STRICT SINGLE LINE: วันที่ + เวลาบันทึก + น้ำหนัก (NO OVERLAP)
+          cellInner = `
+            <div class="flex items-center justify-between gap-1 flex-nowrap w-full min-w-0">
+              <span class="text-xs sm:text-sm font-bold shrink-0 ${isToday ? 'w-6 h-6 rounded-full bg-brand-600 text-white inline-flex items-center justify-center' : dayTextColor}">${day}</span>
+              <span class="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded-md truncate shrink">${entry.time || '--:--'}</span>
+              <span class="text-[10px] sm:text-[11px] font-semibold text-brand-700 bg-brand-50 border border-brand-200/60 px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap">${Number(entry.weight).toFixed(1)} kg</span>
+            </div>
+            <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+              ${entry.isExercised ? `
+                <span title="ออกกำลังกาย" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-exercise-50 text-exercise-600 border border-exercise-100 text-[10px] font-medium">
+                  <i data-lucide="dumbbell" class="w-3 h-3"></i>
+                </span>
+              ` : ''}
+              ${entry.isPeriod ? `
+                <span title="ประจำเดือน" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-period-50 text-period-500 border border-period-100 text-[10px] font-medium">
+                  <i data-lucide="droplet" class="w-3 h-3"></i>
+                </span>
+              ` : ''}
+              ${countLoggedMeals(entry) > 0 ? `
+                <span title="บันทึกมื้ออาหารแล้ว" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px]">
+                  <i data-lucide="utensils" class="w-2.5 h-2.5"></i> ${countLoggedMeals(entry)}
+                </span>
+              ` : ''}
+            </div>
+          `;
+        } else {
+          cellInner = `
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs sm:text-sm font-medium ${isToday ? 'w-6 h-6 rounded-full bg-brand-600 text-white inline-flex items-center justify-center' : dayTextColor}">${day}</span>
+            </div>
+            <div class="mt-4 text-[10px] text-slate-300 opacity-0 group-hover:opacity-100 transition">+ บันทึก</div>
+          `;
+        }
+
+        html += `
+          <button
+            type="button"
+            onclick="openUpdateForDate('${iso}')"
+            class="group min-h-[104px] p-2 sm:p-2.5 text-left flex flex-col justify-start transition hover:bg-brand-50/40 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-500 ${isToday ? 'bg-brand-50/20' : 'bg-white'}"
+          >
+            ${cellInner}
+          </button>
+        `;
+      }
+
+      // Trailing cells to complete final week
+      const totalCells = firstDay + daysInMonth;
+      const remainder = totalCells % 7;
+      if (remainder !== 0) {
+        for (let i = 0; i < 7 - remainder; i++) {
+          html += `<div class="min-h-[104px] bg-slate-50/50 p-2"></div>`;
+        }
+      }
+
+      grid.innerHTML = html;
+      subtitleEl.textContent = `บันทึกแล้ว ${loggedCount} วัน ในเดือนนี้`;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function countLoggedMeals(entry) {
+      if (!entry || !entry.meals) return 0;
+      let count = 0;
+      ['breakfast', 'lunch', 'dinner'].forEach(k => {
+        const meal = entry.meals[k];
+        if (!meal) return;
+        const hasItems = Array.isArray(meal.items) && meal.items.filter(x => x && x.trim()).length > 0;
+        const hasPhotos = Array.isArray(meal.photos) && meal.photos.length > 0;
+        if (hasItems || hasPhotos) count++;
+      });
+      if (Array.isArray(entry.meals.subMeals)) {
+        entry.meals.subMeals.forEach(sm => {
+          const hasItems = Array.isArray(sm.items) && sm.items.filter(x => x && x.trim()).length > 0;
+          const hasPhotos = Array.isArray(sm.photos) && sm.photos.length > 0;
+          if (hasItems || hasPhotos) count++;
+        });
+      }
+      return count;
+    }
+
+    // ---------- PAGE 2: UPDATE DATA FORM ----------
+    function openUpdateForDate(iso) {
+      selectedDate = iso || getTodayISO();
+      populateForm(selectedDate);
+      switchPage('update');
+    }
+
+    function onFormDateChange(newDate) {
+      if (!newDate) return;
+      selectedDate = newDate;
+      populateForm(newDate);
+    }
+
+    function populateForm(iso) {
+      document.getElementById('input-date').value = iso;
+      document.getElementById('update-date-label').textContent = `ข้อมูลประจำวันที่ ${formatThaiDateFull(iso)}`;
+
+      const existing = appData[iso];
+      const deleteBtn = document.getElementById('btn-delete-entry');
+
+      if (existing) {
+        deleteBtn.classList.remove('hidden');
+        deleteBtn.classList.add('inline-flex');
+
+        document.getElementById('input-time').value = existing.time || '07:30';
+        document.getElementById('input-weight').value = existing.weight ?? '';
+        document.getElementById('check-period').checked = !!existing.isPeriod;
+        document.getElementById('check-exercise').checked = !!existing.isExercised;
+        toggleExerciseSection(!!existing.isExercised);
+
+        const ex = existing.exercises || {};
+        setExValues('run', ex.run, ['km', 'min']);
+        setExValues('dance', ex.dance, ['min']);
+        setExValues('kb', ex.kettlebell, ['moves', 'sets']);
+        setExValues('situp', ex.situp, ['moves', 'sets']);
+        setExValues('plank', ex.plank, ['min']);
+        setExValues('other', ex.other, ['text']);
+
+        // Deep copy meals
+        const m = existing.meals || {};
+        formMealsState.breakfast = { label: 'มื้อเช้า', icon: 'sunrise', time: m.breakfast?.time || '07:30', items: [...(m.breakfast?.items || [])], photos: [...(m.breakfast?.photos || [])] };
+        formMealsState.lunch     = { label: 'มื้อเที่ยง (มื้อกลางวัน)', icon: 'sun', time: m.lunch?.time || '12:15', items: [...(m.lunch?.items || [])], photos: [...(m.lunch?.photos || [])] };
+        formMealsState.dinner    = { label: 'มื้อเย็น', icon: 'moon', time: m.dinner?.time || '18:30', items: [...(m.dinner?.items || [])], photos: [...(m.dinner?.photos || [])] };
+        formMealsState.subMeals  = (m.subMeals || []).map((sm, idx) => ({
+          id: sm.id || Date.now() + idx,
+          name: sm.name || '',
+          time: sm.time || '15:30',
+          items: [...(sm.items || [])],
+          photos: [...(sm.photos || [])]
+        }));
+      } else {
+        deleteBtn.classList.add('hidden');
+        deleteBtn.classList.remove('inline-flex');
+
+        document.getElementById('input-time').value = '07:30';
+        document.getElementById('input-weight').value = '';
+        document.getElementById('check-period').checked = false;
+        document.getElementById('check-exercise').checked = false;
+        toggleExerciseSection(false);
+
+        ['run', 'dance', 'kb', 'situp', 'plank', 'other'].forEach(k => {
+          document.getElementById(`ex-${k}-check`).checked = false;
+          toggleExField(`ex-${k}-fields`, false);
+        });
+        document.getElementById('ex-run-km').value = '';
+        document.getElementById('ex-run-min').value = '';
+        document.getElementById('ex-dance-min').value = '';
+        document.getElementById('ex-kb-moves').value = '';
+        document.getElementById('ex-kb-sets').value = '';
+        document.getElementById('ex-situp-moves').value = '';
+        document.getElementById('ex-situp-sets').value = '';
+        document.getElementById('ex-plank-min').value = '';
+        document.getElementById('ex-other-text').value = '';
+
+        formMealsState = {
+          breakfast: { label: 'มื้อเช้า', icon: 'sunrise', time: '07:30', items: [''], photos: [] },
+          lunch:     { label: 'มื้อเที่ยง (มื้อกลางวัน)', icon: 'sun', time: '12:15', items: [''], photos: [] },
+          dinner:    { label: 'มื้อเย็น', icon: 'moon', time: '18:30', items: [''], photos: [] },
+          subMeals:  []
+        };
+      }
+
+      renderMeals();
+    }
+
+    function setExValues(prefix, obj, keys) {
+      const checked = !!(obj && obj.checked);
+      document.getElementById(`ex-${prefix}-check`).checked = checked;
+      toggleExField(`ex-${prefix}-fields`, checked);
+      keys.forEach(k => {
+        const el = document.getElementById(`ex-${prefix}-${k}`);
+        if (el) el.value = (obj && obj[k] !== undefined) ? obj[k] : '';
+      });
+    }
+
+    function toggleExerciseSection(show) {
+      document.getElementById('exercise-details-section').classList.toggle('hidden', !show);
+    }
+
+    function toggleExField(id, show) {
+      document.getElementById(id).classList.toggle('hidden', !show);
+    }
+
+    // ---------- MEALS RENDERING & LOGIC ----------
+    function renderMeals() {
+      const mainGrid = document.getElementById('main-meals-grid');
+      mainGrid.innerHTML = ['breakfast', 'lunch', 'dinner'].map(key => {
+        return createMealCardHTML(key, formMealsState[key], false);
+      }).join('');
+
+      const subContainer = document.getElementById('sub-meals-container');
+      if (formMealsState.subMeals.length > 0) {
+        subContainer.classList.remove('hidden');
+        subContainer.innerHTML = formMealsState.subMeals.map((sm, idx) => {
+          return createMealCardHTML(`sub-${idx}`, sm, true, idx);
+        }).join('');
+      } else {
+        subContainer.classList.add('hidden');
+        subContainer.innerHTML = '';
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function createMealCardHTML(mealKey, meal, isSub, subIdx = -1) {
+      const itemCount = meal.items.length;
+      const photoCount = meal.photos.length;
+
+      const itemsHTML = meal.items.map((item, i) => `
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            value="${escapeHTML(item)}"
+            placeholder="รายการอาหารที่ ${i + 1}"
+            oninput="updateMealItem('${mealKey}', ${i}, this.value)"
+            class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 text-xs sm:text-sm outline-none transition"
+          />
+          <button
+            type="button"
+            onclick="removeMealItem('${mealKey}', ${i})"
+            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition shrink-0"
+            title="ลบรายการ"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+
+      const photosHTML = meal.photos.map((src, i) => `
+        <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200 group shrink-0">
+          <img src="${src}" alt="รูปอาหาร" class="w-full h-full object-cover" />
+          <button
+            type="button"
+            onclick="removeMealPhoto('${mealKey}', ${i})"
+            class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-slate-900/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+          >
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+        </div>
+      `).join('');
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 flex flex-col h-full">
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                <i data-lucide="${isSub ? 'coffee' : meal.icon}" class="w-4 h-4"></i>
+              </span>
+              ${isSub ? `
+                <input
+                  type="text"
+                  value="${escapeHTML(meal.name)}"
+                  placeholder="ชื่อมื้อย่อย เช่น ของว่างบ่าย"
+                  oninput="updateSubMealName(${subIdx}, this.value)"
+                  class="w-full min-w-0 px-2.5 py-1 rounded-lg border border-brand-200 bg-brand-50/40 text-sm font-semibold text-slate-800 outline-none focus:border-brand-500"
+                />
+              ` : `
+                <h3 class="text-sm sm:text-base font-semibold text-slate-800 truncate">${meal.label}</h3>
+              `}
+            </div>
+            ${isSub ? `
+              <button type="button" onclick="removeSubMeal(${subIdx})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition shrink-0" title="ลบมื้อย่อยนี้">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Meal Time -->
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <label class="text-xs font-medium text-slate-500 shrink-0">เวลาทานอาหาร</label>
+            <input
+              type="time"
+              value="${meal.time || ''}"
+              onchange="updateMealTime('${mealKey}', this.value)"
+              class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-700 outline-none focus:border-brand-500"
+            />
+          </div>
+
+          <!-- Food Items (max 10) -->
+          <div class="space-y-2 flex-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">รายการอาหาร</span>
+              <span class="text-[11px] font-medium ${itemCount >= 10 ? 'text-rose-500' : 'text-slate-400'}">${itemCount}/10 รายการ</span>
+            </div>
+            <div class="space-y-2">
+              ${itemsHTML || '<p class="text-xs text-slate-300 italic py-1">ยังไม่มีรายการอาหาร</p>'}
+            </div>
+            <button
+              type="button"
+              onclick="addMealItem('${mealKey}')"
+              ${itemCount >= 10 ? 'disabled' : ''}
+              class="w-full mt-1 py-1.5 rounded-lg border border-dashed border-slate-300 text-xs font-medium text-slate-500 hover:border-brand-400 hover:text-brand-600 hover:bg-brand-50/40 disabled:opacity-40 disabled:cursor-not-allowed transition"
+            >
+              + เพิ่มรายการอาหาร
+            </button>
+          </div>
+
+          <!-- Photo Upload (max 10) -->
+          <div class="mt-4 pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-slate-500">รูปอาหาร</span>
+              <span class="text-[11px] font-medium ${photoCount >= 10 ? 'text-rose-500' : 'text-slate-400'}">${photoCount}/10 รูป</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${photosHTML}
+              ${photoCount < 10 ? `
+                <label class="w-14 h-14 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-brand-50 hover:border-brand-400 flex flex-col items-center justify-center cursor-pointer text-slate-400 hover:text-brand-600 transition shrink-0">
+                  <i data-lucide="camera" class="w-4 h-4"></i>
+                  <span class="text-[9px] mt-0.5">อัปโหลด</span>
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="handleMealPhotoUpload('${mealKey}', this)" />
+                </label>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getMealRef(mealKey) {
+      if (mealKey.startsWith('sub-')) {
+        const idx = parseInt(mealKey.split('-')[1], 10);
+        return formMealsState.subMeals[idx];
+      }
+      return formMealsState[mealKey];
+    }
+
+    function updateMealTime(mealKey, val) {
+      const m = getMealRef(mealKey);
+      if (m) m.time = val;
+    }
+
+    function updateSubMealName(idx, val) {
+      if (formMealsState.subMeals[idx]) formMealsState.subMeals[idx].name = val;
+    }
+
+    function addMealItem(mealKey) {
+      const m = getMealRef(mealKey);
+      if (!m || m.items.length >= 10) return;
+      m.items.push('');
+      renderMeals();
+    }
+
+    function updateMealItem(mealKey, idx, val) {
+      const m = getMealRef(mealKey);
+      if (m) m.items[idx] = val;
+    }
+
+    function removeMealItem(mealKey, idx) {
+      const m = getMealRef(mealKey);
+      if (!m) return;
+      m.items.splice(idx, 1);
+      renderMeals();
+    }
+
+    function handleMealPhotoUpload(mealKey, input) {
+      const m = getMealRef(mealKey);
+      if (!m || !input.files) return;
+      const remaining = 10 - m.photos.length;
+      const files = Array.from(input.files).slice(0, remaining);
+
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          if (m.photos.length < 10) {
+            m.photos.push(e.target.result);
+            renderMeals();
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+      input.value = '';
+    }
+
+    function removeMealPhoto(mealKey, idx) {
+      const m = getMealRef(mealKey);
+      if (!m) return;
+      m.photos.splice(idx, 1);
+      renderMeals();
+    }
+
+    function addSubMeal() {
+      formMealsState.subMeals.push({
+        id: Date.now(),
+        name: '',
+        time: '15:30',
+        items: [''],
+        photos: []
+      });
+      renderMeals();
+    }
+
+    function removeSubMeal(idx) {
+      formMealsState.subMeals.splice(idx, 1);
+      renderMeals();
+    }
+
+    function saveFormData() {
+      const date = document.getElementById('input-date').value;
+      const time = document.getElementById('input-time').value;
+      const weightVal = parseFloat(document.getElementById('input-weight').value);
+
+      if (!date) {
+        showToast('กรุณาระบุวันที่');
+        return;
+      }
+      if (isNaN(weightVal) || weightVal <= 0) {
+        showToast('กรุณาระบุน้ำหนักให้ถูกต้อง');
+        return;
+      }
+
+      appData[date] = {
+        date,
+        time: time || '07:30',
+        weight: Math.round(weightVal * 10) / 10,
+        isPeriod: document.getElementById('check-period').checked,
+        isExercised: document.getElementById('check-exercise').checked,
+        exercises: {
+          run: {
+            checked: document.getElementById('ex-run-check').checked,
+            km: document.getElementById('ex-run-km').value,
+            min: document.getElementById('ex-run-min').value
+          },
+          dance: {
+            checked: document.getElementById('ex-dance-check').checked,
+            min: document.getElementById('ex-dance-min').value
+          },
+          kettlebell: {
+            checked: document.getElementById('ex-kb-check').checked,
+            moves: document.getElementById('ex-kb-moves').value,
+            sets: document.getElementById('ex-kb-sets').value
+          },
+          situp: {
+            checked: document.getElementById('ex-situp-check').checked,
+            moves: document.getElementById('ex-situp-moves').value,
+            sets: document.getElementById('ex-situp-sets').value
+          },
+          plank: {
+            checked: document.getElementById('ex-plank-check').checked,
+            min: document.getElementById('ex-plank-min').value
+          },
+          other: {
+            checked: document.getElementById('ex-other-check').checked,
+            text: document.getElementById('ex-other-text').value
+          }
+        },
+        meals: {
+          breakfast: { time: formMealsState.breakfast.time, items: formMealsState.breakfast.items.filter(x => x.trim()), photos: [...formMealsState.breakfast.photos] },
+          lunch:     { time: formMealsState.lunch.time, items: formMealsState.lunch.items.filter(x => x.trim()), photos: [...formMealsState.lunch.photos] },
+          dinner:    { time: formMealsState.dinner.time, items: formMealsState.dinner.items.filter(x => x.trim()), photos: [...formMealsState.dinner.photos] },
+          subMeals:  formMealsState.subMeals.map(sm => ({
+            id: sm.id,
+            name: sm.name || 'มื้อย่อย',
+            time: sm.time,
+            items: sm.items.filter(x => x.trim()),
+            photos: [...sm.photos]
+          }))
+        }
+      };
+
+      saveDataToStorage();
+      const [y, m] = date.split('-').map(Number);
+      currentViewYear = y;
+      currentViewMonth = m - 1;
+      showToast(`บันทึกข้อมูลวันที่ ${formatThaiDateFull(date)} เรียบร้อยแล้ว`);
+      switchPage('calendar');
+    }
+
+    function deleteCurrentEntry() {
+      const date = document.getElementById('input-date').value;
+      if (date && appData[date]) {
+        delete appData[date];
+        saveDataToStorage();
+        showToast(`ลบข้อมูลวันที่ ${formatThaiDateFull(date)} แล้ว`);
+        switchPage('calendar');
+      }
+    }
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // ---------- PAGE 3: DASHBOARD ----------
+    function setDashFilter(mode) {
+      dashFilterMode = mode;
+      ['month', 'quarter', 'year', 'range'].forEach(m => {
+        const btn = document.getElementById(`filter-btn-${m}`);
+        const picker = document.getElementById(`picker-${m}`);
+        if (m === mode) {
+          btn.className = 'dash-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-brand-700 shadow-sm';
+          picker.classList.remove('hidden');
+          picker.classList.add('flex');
+        } else {
+          btn.className = 'dash-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-600 hover:text-slate-900';
+          picker.classList.add('hidden');
+          picker.classList.remove('flex');
+        }
+      });
+      renderDashboard();
+    }
+
+    function getFilteredRawEntries() {
+      const all = Object.values(appData).sort((a, b) => a.date.localeCompare(b.date));
+      if (dashFilterMode === 'month') {
+        const ym = document.getElementById('dash-month-select').value;
+        return all.filter(e => e.date.startsWith(ym));
+      } else if (dashFilterMode === 'quarter') {
+        const qStr = document.getElementById('dash-quarter-select').value; // e.g. '2026-Q4'
+        const [yr, q] = qStr.split('-');
+        const qNum = parseInt(q.replace('Q', ''), 10);
+        const startM = (qNum - 1) * 3 + 1;
+        const endM = startM + 2;
+        return all.filter(e => {
+          const [ey, em] = e.date.split('-').map(Number);
+          return ey === Number(yr) && em >= startM && em <= endM;
+        });
+      } else if (dashFilterMode === 'year') {
+        const yr = document.getElementById('dash-year-select').value;
+        return all.filter(e => e.date.startsWith(yr));
+      } else {
+        const s = document.getElementById('dash-range-start').value;
+        const e = document.getElementById('dash-range-end').value;
+        return all.filter(item => (!s || item.date >= s) && (!e || item.date <= e));
+      }
+    }
+
+    function getWeekKey(iso) {
+      const d = new Date(iso + 'T00:00:00');
+      const startOfYear = new Date(d.getFullYear(), 0, 1);
+      const pastDays = Math.floor((d - startOfYear) / 86400000);
+      const week = Math.ceil((pastDays + startOfYear.getDay() + 1) / 7);
+      return `${d.getFullYear()}-W${String(week).padStart(2, '0')}`;
+    }
+
+    function renderDashboard() {
+      const raw = getFilteredRawEntries();
+
+      // Update KPI Cards from raw entries
+      if (raw.length === 0) {
+        document.getElementById('kpi-latest').textContent = '-';
+        document.getElementById('kpi-latest-diff').textContent = 'ไม่มีข้อมูลในช่วงนี้';
+        document.getElementById('kpi-avg').textContent = '-';
+        document.getElementById('kpi-count').textContent = 'จากทั้งหมด 0 รายการ';
+        document.getElementById('kpi-max').textContent = '-';
+        document.getElementById('kpi-max-date').textContent = '-';
+        document.getElementById('kpi-min').textContent = '-';
+        document.getElementById('kpi-min-date').textContent = '-';
+      } else {
+        const latest = raw[raw.length - 1];
+        const prev = raw.length > 1 ? raw[raw.length - 2] : null;
+        document.getElementById('kpi-latest').textContent = latest.weight.toFixed(1);
+        if (prev) {
+          const diff = latest.weight - prev.weight;
+          const sign = diff > 0 ? '▲ +' : (diff < 0 ? '▼ ' : '• ');
+          const color = diff > 0 ? 'text-rose-500' : (diff < 0 ? 'text-emerald-600' : 'text-slate-400');
+          document.getElementById('kpi-latest-diff').innerHTML = `<span class="${color} font-medium">${sign}${diff.toFixed(1)} kg</span> จากครั้งก่อน`;
+        } else {
+          document.getElementById('kpi-latest-diff').textContent = formatThaiDateFull(latest.date);
+        }
+
+        const avg = raw.reduce((sum, r) => sum + r.weight, 0) / raw.length;
+        document.getElementById('kpi-avg').textContent = avg.toFixed(1);
+        document.getElementById('kpi-count').textContent = `จากทั้งหมด ${raw.length} รายการ`;
+
+        let maxItem = raw[0], minItem = raw[0];
+        raw.forEach(r => {
+          if (r.weight > maxItem.weight) maxItem = r;
+          if (r.weight < minItem.weight) minItem = r;
+        });
+        document.getElementById('kpi-max').textContent = maxItem.weight.toFixed(1);
+        document.getElementById('kpi-max-date').textContent = formatThaiDateFull(maxItem.date);
+        document.getElementById('kpi-min').textContent = minItem.weight.toFixed(1);
+        document.getElementById('kpi-min-date').textContent = formatThaiDateFull(minItem.date);
+      }
+
+      // Build aggregated chart series according to filter mode
+      let points = [];
+      let subtitle = '';
+      let unitLabel = '';
+
+      if (dashFilterMode === 'month' || dashFilterMode === 'range') {
+        subtitle = 'แสดงข้อมูลน้ำหนักรายวัน';
+        unitLabel = 'รายวัน';
+        points = raw.map(r => {
+          const [, m, d] = r.date.split('-').map(Number);
+          return {
+            label: `${d} ${THAI_MONTHS_SHORT[m - 1]}`,
+            weight: r.weight,
+            mealCount: countLoggedMeals(r),
+            isPeriod: r.isPeriod,
+            isExercised: r.isExercised
+          };
+        });
+      } else if (dashFilterMode === 'quarter') {
+        subtitle = 'แสดงค่าเฉลี่ยน้ำหนักรายสัปดาห์ (Week)';
+        unitLabel = 'รายสัปดาห์';
+        const groups = {};
+        raw.forEach(r => {
+          const wk = getWeekKey(r.date);
+          if (!groups[wk]) groups[wk] = { weights: [], meals: 0, ex: false, p: false };
+          groups[wk].weights.push(r.weight);
+          groups[wk].meals += countLoggedMeals(r);
+          if (r.isExercised) groups[wk].ex = true;
+          if (r.isPeriod) groups[wk].p = true;
+        });
+        points = Object.keys(groups).sort().map(wk => {
+          const g = groups[wk];
+          const avg = g.weights.reduce((a, b) => a + b, 0) / g.weights.length;
+          return {
+            label: wk.split('-')[1],
+            weight: Math.round(avg * 10) / 10,
+            mealCount: g.meals,
+            isExercised: g.ex,
+            isPeriod: g.p
+          };
+        });
+      } else if (dashFilterMode === 'year') {
+        subtitle = 'แสดงค่าเฉลี่ยน้ำหนักรายเดือน';
+        unitLabel = 'รายเดือน';
+        const groups = {};
+        raw.forEach(r => {
+          const ym = r.date.slice(0, 7);
+          if (!groups[ym]) groups[ym] = { weights: [], meals: 0, ex: false, p: false };
+          groups[ym].weights.push(r.weight);
+          groups[ym].meals += countLoggedMeals(r);
+          if (r.isExercised) groups[ym].ex = true;
+          if (r.isPeriod) groups[ym].p = true;
+        });
+        points = Object.keys(groups).sort().map(ym => {
+          const m = parseInt(ym.split('-')[1], 10);
+          const g = groups[ym];
+          const avg = g.weights.reduce((a, b) => a + b, 0) / g.weights.length;
+          return {
+            label: THAI_MONTHS_SHORT[m - 1],
+            weight: Math.round(avg * 10) / 10,
+            mealCount: g.meals,
+            isExercised: g.ex,
+            isPeriod: g.p
+          };
+        });
+      }
+
+      document.getElementById('chart-subtitle').textContent = subtitle;
+      document.getElementById('table-unit-label').textContent = unitLabel;
+
+      renderChart(points);
+      renderTrendTable(points);
+    }
+
+    function renderChart(points) {
+      const ctx = document.getElementById('weightChart').getContext('2d');
+      if (weightChartInstance) weightChartInstance.destroy();
+
+      const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+      gradient.addColorStop(0, 'rgba(13, 148, 136, 0.22)');
+      gradient.addColorStop(1, 'rgba(13, 148, 136, 0.0)');
+
+      const labels = points.map(p => p.label);
+      const data = points.map(p => p.weight);
+
+      const pointColors = points.map((p, i) => {
+        if (i === 0) return '#0D9488';
+        const diff = p.weight - points[i - 1].weight;
+        if (diff > 0) return '#F43F5E';
+        if (diff < 0) return '#10B981';
+        return '#94A3B8';
+      });
+
+      weightChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'น้ำหนัก (kg)',
+            data,
+            borderColor: '#0D9488',
+            borderWidth: 2.5,
+            backgroundColor: gradient,
+            fill: true,
+            tension: 0.35,
+            pointBackgroundColor: pointColors,
+            pointBorderColor: '#FFFFFF',
+            pointBorderWidth: 2,
+            pointRadius: 5,
+            pointHoverRadius: 7
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0F172A',
+              titleFont: { family: 'Prompt', size: 12 },
+              bodyFont: { family: 'Prompt', size: 13 },
+              padding: 12,
+              cornerRadius: 12,
+              callbacks: {
+                label: (ctx) => {
+                  const i = ctx.dataIndex;
+                  const val = ctx.parsed.y;
+                  if (i === 0) return `น้ำหนัก: ${val.toFixed(1)} kg`;
+                  const diff = val - points[i - 1].weight;
+                  const sym = diff > 0 ? `▲ +${diff.toFixed(1)}` : (diff < 0 ? `▼ ${diff.toFixed(1)}` : '• 0.0');
+                  return `น้ำหนัก: ${val.toFixed(1)} kg (${sym} kg)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { font: { family: 'Prompt', size: 11 }, color: '#64748B' }
+            },
+            y: {
+              grid: { color: '#F1F5F9' },
+              ticks: {
+                font: { family: 'Prompt', size: 11 },
+                color: '#64748B',
+                callback: (v) => `${v} kg`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderTrendTable(points) {
+      const tbody = document.getElementById('trend-table-body');
+      if (points.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-5 py-8 text-center text-slate-400 text-sm">ไม่มีข้อมูลในช่วงเวลาที่เลือก</td></tr>`;
+        return;
+      }
+
+      // Show latest first in table
+      const reversed = points.map((p, i) => ({
+        ...p,
+        diff: i === 0 ? null : Math.round((p.weight - points[i - 1].weight) * 10) / 10
+      })).reverse();
+
+      tbody.innerHTML = reversed.map(row => {
+        let diffHTML = `<span class="text-slate-400 text-xs">-</span>`;
+        if (row.diff !== null) {
+          if (row.diff > 0) {
+            diffHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 text-xs font-semibold">▲ +${row.diff.toFixed(1)} kg</span>`;
+          } else if (row.diff < 0) {
+            diffHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-xs font-semibold">▼ ${row.diff.toFixed(1)} kg</span>`;
+          } else {
+            diffHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-medium">• 0.0 kg</span>`;
+          }
+        }
+
+        const mealHTML = row.mealCount > 0
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium"><i data-lucide="utensils" class="w-3 h-3 text-brand-600"></i> ${row.mealCount} มื้อ</span>`
+          : `<span class="text-slate-300 text-xs">-</span>`;
+
+        const icons = (row.isExercised || row.isPeriod) ? `
+          <div class="inline-flex items-center gap-1.5">
+            ${row.isExercised ? `<span title="ออกกำลังกาย" class="w-6 h-6 rounded-md bg-exercise-50 text-exercise-600 inline-flex items-center justify-center border border-exercise-100"><i data-lucide="dumbbell" class="w-3.5 h-3.5"></i></span>` : ''}
+            ${row.isPeriod ? `<span title="ประจำเดือน" class="w-6 h-6 rounded-md bg-period-50 text-period-500 inline-flex items-center justify-center border border-period-100"><i data-lucide="droplet" class="w-3.5 h-3.5"></i></span>` : ''}
+          </div>
+        ` : '<span class="text-slate-300 text-xs">-</span>';
+
+        return `
+          <tr class="hover:bg-slate-50/70 transition">
+            <td class="px-5 py-3 font-medium text-slate-700">${row.label}</td>
+            <td class="px-5 py-3 text-right font-semibold text-slate-800">${row.weight.toFixed(1)}</td>
+            <td class="px-5 py-3 text-center">${mealHTML}</td>
+            <td class="px-5 py-3 text-right">${diffHTML}</td>
+            <td class="px-5 py-3 text-center">${icons}</td>
+          </tr>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ---------- INIT ----------
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      setDashFilter('month');
+      switchPage('calendar');
+    });
+  </script>
+</body>
+</html>
