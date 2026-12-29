@@ -981,22 +981,7 @@
             <button type="button" onclick="addMealItem('${mealKey}')" ${itemCount >= 10 ? 'disabled' : ''} class="w-full mt-1 py-1.5 rounded-lg border border-dashed border-slate-300 text-xs font-medium text-slate-500 hover:border-brand-400 hover:text-brand-600 hover:bg-brand-50/40 disabled:opacity-40 disabled:cursor-not-allowed transition">+ เพิ่มรายการอาหาร</button>
           </div>
 
-          <div class="mt-4 pt-3 border-t border-slate-100">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-medium text-slate-500">รูปอาหาร (เก็บใน Storage)</span>
-              <span class="text-[11px] font-medium ${photoCount >= 10 ? 'text-rose-500' : 'text-slate-400'}">${photoCount}/10 รูป</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              ${photosHTML}
-              ${photoCount < 10 ? `
-                <label class="w-14 h-14 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-brand-50 hover:border-brand-400 flex flex-col items-center justify-center cursor-pointer text-slate-400 hover:text-brand-600 transition shrink-0">
-                  <i data-lucide="camera" class="w-4 h-4"></i>
-                  <span class="text-[9px] mt-0.5">อัปโหลด</span>
-                  <input type="file" accept="image/*" multiple class="hidden" onchange="handleMealPhotoUpload('${mealKey}', this)" />
-                </label>
-              ` : ''}
-            </div>
-          </div>
+        
         </div>
       `;
     }
