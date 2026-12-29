@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Weight & Meal Log - บันทึกน้ำหนักและอาหาร</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚖️</text></svg>">
 
   <!-- Google Font: Prompt (Thai-friendly modern font) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -116,7 +117,7 @@
         </div>
       </div>
 
-      <!-- 3 Persistent Menu Tabs -->
+      <!-- 4 Persistent Menu Tabs -->
       <nav aria-label="Main navigation" class="flex items-center bg-slate-100/90 p-1 rounded-2xl border border-slate-200/60 overflow-x-auto no-scrollbar">
         <button
           id="nav-calendar"
@@ -141,6 +142,14 @@
         >
           <i data-lucide="line-chart" class="w-4 h-4"></i>
           <span>Dashboard</span>
+        </button>
+        <button
+          id="nav-ideas"
+          onclick="switchPage('ideas')"
+          class="nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-200"
+        >
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>ไอเดียเมนู</span>
         </button>
       </nav>
 
@@ -323,7 +332,7 @@
               <i data-lucide="utensils" class="w-4 h-4"></i>
             </span>
             <h2 class="text-base font-semibold text-slate-800">บันทึกมื้ออาหาร</h2>
-            <span class="text-xs text-slate-400">(สูงสุด 10 รายการ และ 10 รูปต่อมื้อ)</span>
+            <span class="text-xs text-slate-400">(สูงสุด 10 รายการต่อมื้อ)</span>
           </div>
           <button
             type="button"
@@ -608,6 +617,124 @@
         </div>
       </div>
     </section>
+
+    <!-- PAGE 4: MENU IDEAS -->
+    <section id="page-ideas" class="view-section hidden space-y-6">
+      <!-- หน้าย่อยที่ 1: รายการอาหาร (List + Search + ปุ่ม Upload) -->
+      <div id="ideas-list-view" class="space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                <i data-lucide="utensils" class="w-4 h-4"></i>
+              </span>
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-slate-800">รายการอาหาร</h2>
+                <p id="idea-count" class="text-xs text-slate-400">0 เมนู</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onclick="toggleIdeaView('upload')"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-sm font-medium shadow-sm shadow-brand-600/20 transition shrink-0"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Upload ไอเดียเมนู</span>
+            </button>
+          </div>
+
+          <!-- ช่องค้นหา -->
+          <div class="relative mb-4">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              id="idea-search"
+              type="text"
+              oninput="filterMenuIdeas()"
+              placeholder="ค้นหาจากชื่อเมนู หรือวัตถุดิบหลัก..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none transition"
+            />
+          </div>
+
+          <!-- รายการ -->
+          <div id="ideas-list" class="divide-y divide-slate-100">
+            <p class="text-sm text-slate-400 text-center py-8">กำลังโหลดรายการอาหาร...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- หน้าย่อยที่ 2: ฟอร์ม Upload ไอเดียเมนู -->
+      <div id="ideas-upload-view" class="hidden">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 max-w-2xl mx-auto">
+          <div class="flex items-center gap-3 mb-5">
+            <button
+              type="button"
+              onclick="toggleIdeaView('list')"
+              class="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-600 transition shrink-0"
+            >
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Upload ไอเดียเมนู</h2>
+          </div>
+
+          <form id="idea-form" onsubmit="handleUploadIdea(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อเมนู <span class="text-rose-500">*</span></label>
+              <input
+                id="idea-name"
+                type="text"
+                required
+                placeholder="เช่น ข้าวหน้าปลาแซลมอนคลีน"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">วัตถุดิบหลัก <span class="text-rose-500">*</span></label>
+              <textarea
+                id="idea-ingredients"
+                rows="3"
+                required
+                placeholder="เช่น ปลาแซลมอน, ข้าวกล้อง, ไข่ต้ม, บรอกโคลี"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none transition"
+              ></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">รูปภาพ</label>
+              <div class="flex items-center gap-3">
+                <div id="idea-image-preview" class="w-20 h-20 rounded-xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0">
+                  <i data-lucide="image" class="w-6 h-6 text-slate-300"></i>
+                </div>
+                <input
+                  id="idea-image"
+                  type="file"
+                  accept="image/*"
+                  onchange="previewIdeaImage(this)"
+                  class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-medium file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+              <button
+                type="button"
+                onclick="toggleIdeaView('list')"
+                class="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-sm font-medium transition"
+              >
+                ยกเลิก
+              </button>
+              <button
+                id="idea-submit-btn"
+                type="submit"
+                class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-sm font-semibold shadow-sm shadow-brand-600/20 transition"
+              >
+                บันทึกไอเดียเมนู
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Toast Notification -->
@@ -655,13 +782,11 @@
 
     // ---------- LOAD & SAVE (SUPABASE + LOCAL CACHE) ----------
     async function loadData() {
-      // Load local cache immediately
       try {
         const cached = localStorage.getItem(STORAGE_KEY);
         if (cached) appData = JSON.parse(cached);
       } catch (e) {}
 
-      // Fetch latest from Supabase
       setSyncStatus('loading', 'กำลังซิงค์...');
       try {
         const { data, error } = await supabaseClient.from('weight_logs').select('date, data');
@@ -712,9 +837,11 @@
       document.getElementById('page-calendar').classList.toggle('hidden', page !== 'calendar');
       document.getElementById('page-update').classList.toggle('hidden', page !== 'update');
       document.getElementById('page-dashboard').classList.toggle('hidden', page !== 'dashboard');
+      document.getElementById('page-ideas').classList.toggle('hidden', page !== 'ideas');
 
-      ['calendar', 'update', 'dashboard'].forEach(p => {
+      ['calendar', 'update', 'dashboard', 'ideas'].forEach(p => {
         const btn = document.getElementById(`nav-${p}`);
+        if (!btn) return;
         if (p === page) {
           btn.className = 'nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 bg-white text-brand-700 shadow-sm';
         } else {
@@ -724,6 +851,7 @@
 
       if (page === 'calendar') renderCalendar();
       if (page === 'dashboard') renderDashboard();
+      if (page === 'ideas') { toggleIdeaView('list'); loadMenuIdeas(); }
       if (window.lucide) lucide.createIcons();
     }
 
@@ -932,7 +1060,6 @@
 
     function createMealCardHTML(mealKey, meal, isSub, subIdx = -1) {
       const itemCount = meal.items.length;
-      const photoCount = meal.photos.length;
 
       const itemsHTML = meal.items.map((item, i) => `
         <div class="flex items-center gap-2">
@@ -940,15 +1067,6 @@
             class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-brand-500 text-xs sm:text-sm outline-none transition" />
           <button type="button" onclick="removeMealItem('${mealKey}', ${i})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
-        </div>
-      `).join('');
-
-      const photosHTML = meal.photos.map((src, i) => `
-        <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200 group shrink-0">
-          <img src="${src}" alt="รูปอาหาร" class="w-full h-full object-cover" />
-          <button type="button" onclick="removeMealPhoto('${mealKey}', ${i})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-slate-900/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
-            <i data-lucide="x" class="w-3 h-3"></i>
           </button>
         </div>
       `).join('');
@@ -980,8 +1098,6 @@
             <div class="space-y-2">${itemsHTML || '<p class="text-xs text-slate-300 italic py-1">ยังไม่มีรายการอาหาร</p>'}</div>
             <button type="button" onclick="addMealItem('${mealKey}')" ${itemCount >= 10 ? 'disabled' : ''} class="w-full mt-1 py-1.5 rounded-lg border border-dashed border-slate-300 text-xs font-medium text-slate-500 hover:border-brand-400 hover:text-brand-600 hover:bg-brand-50/40 disabled:opacity-40 disabled:cursor-not-allowed transition">+ เพิ่มรายการอาหาร</button>
           </div>
-
-        
         </div>
       `;
     }
@@ -997,50 +1113,6 @@
     function removeMealItem(k, i) { const m = getMealRef(k); if (!m) return; m.items.splice(i, 1); renderMeals(); }
     function addSubMeal() { formMealsState.subMeals.push({ id: Date.now(), name: '', time: '15:30', items: [''], photos: [] }); renderMeals(); }
     function removeSubMeal(idx) { formMealsState.subMeals.splice(idx, 1); renderMeals(); }
-
-    // Upload image to Supabase Storage (bucket: meal-photos) and store URL only
-    async function handleMealPhotoUpload(mealKey, input) {
-      const m = getMealRef(mealKey);
-      if (!m || !input.files || input.files.length === 0) return;
-      const dateStr = document.getElementById('input-date').value || getTodayISO();
-      const remaining = 10 - m.photos.length;
-      const files = Array.from(input.files).slice(0, remaining);
-
-      showToast(`กำลังอัปโหลด ${files.length} รูป...`);
-      for (const file of files) {
-        try {
-          const ext = file.name.split('.').pop() || 'jpg';
-          const path = `${dateStr}/${mealKey}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
-          const { error } = await supabaseClient.storage.from(STORAGE_BUCKET).upload(path, file, { cacheControl: '3600', upsert: false });
-          if (error) throw error;
-          const { data: pub } = supabaseClient.storage.from(STORAGE_BUCKET).getPublicUrl(path);
-          if (pub && pub.publicUrl) {
-            m.photos.push(pub.publicUrl);
-          }
-        } catch (err) {
-          console.error('Upload error:', err);
-          showToast('อัปโหลดรูปไม่สำเร็จ: ' + (err.message || 'error'));
-        }
-      }
-      input.value = '';
-      renderMeals();
-    }
-
-    // Delete photo from UI and Supabase Storage
-    async function removeMealPhoto(mealKey, idx) {
-      const m = getMealRef(mealKey);
-      if (!m) return;
-      const url = m.photos[idx];
-      m.photos.splice(idx, 1);
-      renderMeals();
-
-      if (url && url.includes(`/${STORAGE_BUCKET}/`)) {
-        const filePath = url.split(`/${STORAGE_BUCKET}/`)[1];
-        if (filePath) {
-          await supabaseClient.storage.from(STORAGE_BUCKET).remove([decodeURIComponent(filePath)]);
-        }
-      }
-    }
 
     async function saveFormData() {
       const date = document.getElementById('input-date').value || getTodayISO();
@@ -1344,6 +1416,149 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    // ---------- PAGE 4: MENU IDEAS ----------
+    let allMenuIdeas = [];
+
+    function toggleIdeaView(mode) {
+      const listView = document.getElementById('ideas-list-view');
+      const uploadView = document.getElementById('ideas-upload-view');
+      if (mode === 'upload') {
+        listView.classList.add('hidden');
+        uploadView.classList.remove('hidden');
+      } else {
+        uploadView.classList.add('hidden');
+        listView.classList.remove('hidden');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function previewIdeaImage(input) {
+      const preview = document.getElementById('idea-image-preview');
+      const file = input.files && input.files[0];
+      if (!file) {
+        preview.innerHTML = `<i data-lucide="image" class="w-6 h-6 text-slate-300"></i>`;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        preview.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover" />`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function loadMenuIdeas() {
+      const listEl = document.getElementById('ideas-list');
+      if (!listEl) return;
+
+      const { data, error } = await supabaseClient
+        .from('menu_ideas')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        listEl.innerHTML = `<p class="text-sm text-rose-500 text-center py-6">โหลดข้อมูลไม่สำเร็จ: ${escapeHTML(error.message)}</p>`;
+        return;
+      }
+
+      allMenuIdeas = data || [];
+      filterMenuIdeas();
+    }
+
+    function filterMenuIdeas() {
+      const listEl = document.getElementById('ideas-list');
+      const countEl = document.getElementById('idea-count');
+      const q = (document.getElementById('idea-search')?.value || '').trim().toLowerCase();
+
+      const filtered = q
+        ? allMenuIdeas.filter(item =>
+            (item.name || '').toLowerCase().includes(q) ||
+            (item.ingredients || '').toLowerCase().includes(q)
+          )
+        : allMenuIdeas;
+
+      if (countEl) countEl.textContent = `${filtered.length} เมนู`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-8">${q ? 'ไม่พบเมนูที่ค้นหา' : 'ยังไม่มีรายการอาหาร กดปุ่ม Upload ไอเดียเมนู เพื่อเพิ่มเมนูแรกได้เลย'}</p>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => `
+        <div class="flex items-center gap-3.5 py-3.5">
+          <div class="w-16 h-16 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-200/70">
+            ${item.image_url
+              ? `<img src="${escapeHTML(item.image_url)}" alt="${escapeHTML(item.name)}" class="w-full h-full object-cover" />`
+              : `<i data-lucide="utensils" class="w-5 h-5 text-slate-300"></i>`}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-sm text-slate-800 truncate">${escapeHTML(item.name)}</div>
+            <div class="text-xs text-slate-500 mt-0.5 line-clamp-2">วัตถุดิบ: ${escapeHTML(item.ingredients)}</div>
+          </div>
+          <button type="button" onclick="deleteMenuIdea('${item.id}')" class="p-2 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition shrink-0" title="ลบเมนู">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function handleUploadIdea(e) {
+      e.preventDefault();
+      const btn = document.getElementById('idea-submit-btn');
+      const name = document.getElementById('idea-name').value.trim();
+      const ingredients = document.getElementById('idea-ingredients').value.trim();
+      const file = document.getElementById('idea-image').files[0];
+
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึก...';
+
+      try {
+        let imageUrl = null;
+        if (file) {
+          const ext = file.name.split('.').pop() || 'jpg';
+          const filePath = `ideas/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+          const { error: uploadError } = await supabaseClient.storage
+            .from(STORAGE_BUCKET)
+            .upload(filePath, file, { cacheControl: '3600', upsert: false });
+          if (uploadError) throw uploadError;
+
+          const { data: pub } = supabaseClient.storage
+            .from(STORAGE_BUCKET)
+            .getPublicUrl(filePath);
+          imageUrl = pub?.publicUrl || null;
+        }
+
+        const { error: insertError } = await supabaseClient
+          .from('menu_ideas')
+          .insert([{ name, ingredients, image_url: imageUrl }]);
+        if (insertError) throw insertError;
+
+        document.getElementById('idea-form').reset();
+        document.getElementById('idea-image-preview').innerHTML = `<i data-lucide="image" class="w-6 h-6 text-slate-300"></i>`;
+        showToast('บันทึกไอเดียเมนูเรียบร้อยแล้ว');
+        toggleIdeaView('list');
+        await loadMenuIdeas();
+      } catch (err) {
+        showToast('บันทึกไม่สำเร็จ: ' + (err.message || 'error'));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'บันทึกไอเดียเมนู';
+      }
+    }
+
+    async function deleteMenuIdea(id) {
+      if (!confirm('ต้องการลบเมนูนี้ใช่ไหม?')) return;
+      const { error } = await supabaseClient.from('menu_ideas').delete().eq('id', id);
+      if (error) {
+        showToast('ลบไม่สำเร็จ: ' + error.message);
+        return;
+      }
+      showToast('ลบเมนูเรียบร้อยแล้ว');
+      await loadMenuIdeas();
+    }
+
     // ---------- INIT ----------
     window.addEventListener('DOMContentLoaded', () => {
       const now = new Date();
@@ -1357,4 +1572,3 @@
   </script>
 </body>
 </html>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚖️</text></svg>">
