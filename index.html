@@ -1473,7 +1473,8 @@
 
     function parseIngredientsToLines(raw) {
       if (!raw) return [''];
-      const lines = raw.split(/?
+      const lines = raw.split(/
+?
 /).map(s => s.trim()).filter(Boolean);
       if (lines.length > 1) return lines;
       const commaParts = raw.split(',').map(s => s.trim()).filter(Boolean);
