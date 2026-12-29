@@ -656,9 +656,10 @@
           </div>
 
           <!-- รายการ -->
-          <div id="ideas-list" class="divide-y divide-slate-100">
-            <p class="text-sm text-slate-400 text-center py-8">กำลังโหลดรายการอาหาร...</p>
-          </div>
+          <div id="ideas-list" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
+  <p class="col-span-full text-sm text-slate-400 text-center py-8">กำลังโหลดรายการอาหาร...</p>
+</div>
+
         </div>
       </div>
 
@@ -1585,35 +1586,36 @@
       if (countEl) countEl.textContent = `${filtered.length} เมนู`;
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-8">${q ? 'ไม่พบเมนูที่ค้นหา' : 'ยังไม่มีรายการอาหาร กดปุ่ม Upload ไอเดียเมนู เพื่อเพิ่มเมนูแรกได้เลย'}</p>`;
+        listEl.innerHTML = `<p class="col-span-full text-sm text-slate-400 text-center py-8">${q ? 'ไม่พบเมนูที่ค้นหา' : 'ยังไม่มีรายการอาหาร กดปุ่ม Upload ไอเดียเมนู เพื่อเพิ่มเมนูแรกได้เลย'}</p>`;
         return;
       }
 
-      listEl.innerHTML = filtered.map(item => {
-        const lines = parseIngredientsToLines(item.ingredients).filter(x => x && x.trim());
-        const ingHTML = lines.map(l => `<div>• ${escapeHTML(l)}</div>`).join('');
-        return `
-        <div class="flex items-start gap-3.5 py-3.5">
-          <div class="w-16 h-16 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-200/70">
-            ${item.image_url
-              ? `<img src="${escapeHTML(item.image_url)}" alt="${escapeHTML(item.name)}" class="w-full h-full object-cover" />`
-              : `<i data-lucide="utensils" class="w-5 h-5 text-slate-300"></i>`}
-          </div>
-          <div class="flex-1 min-w-0 cursor-pointer" onclick="openEditMenuIdea('${item.id}')">
-            <div class="font-semibold text-sm text-slate-800 truncate">${escapeHTML(item.name)}</div>
-            <div class="text-xs text-slate-500 mt-1 space-y-0.5">${ingHTML}</div>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="openEditMenuIdea('${item.id}')" class="p-2 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition" title="แก้ไขเมนู">
-              <i data-lucide="pencil" class="w-4 h-4"></i>
+        listEl.innerHTML = filtered.map(item => {
+    const lines = parseIngredientsToLines(item.ingredients).filter(x => x && x.trim());
+    const ingHTML = lines.map(l => `<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] leading-tight">${escapeHTML(l)}</span>`).join('');
+    return `
+      <div class="group bg-white rounded-xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-brand-200 transition overflow-hidden flex flex-col">
+        <div class="relative aspect-square bg-slate-100 overflow-hidden cursor-pointer" onclick="openEditMenuIdea('${item.id}')">
+          ${item.image_url
+            ? `<img src="${escapeHTML(item.image_url)}" alt="${escapeHTML(item.name)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
+            : `<div class="w-full h-full flex items-center justify-center"><i data-lucide="utensils" class="w-6 h-6 text-slate-300"></i></div>`}
+          <div class="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition">
+            <button type="button" onclick="event.stopPropagation(); openEditMenuIdea('${item.id}')" class="w-6 h-6 rounded-full bg-white/90 hover:bg-white text-slate-600 hover:text-brand-600 shadow-sm flex items-center justify-center transition" title="แก้ไขเมนู">
+              <i data-lucide="pencil" class="w-3 h-3"></i>
             </button>
-            <button type="button" onclick="deleteMenuIdea('${item.id}')" class="p-2 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition" title="ลบเมนู">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <button type="button" onclick="event.stopPropagation(); deleteMenuIdea('${item.id}')" class="w-6 h-6 rounded-full bg-white/90 hover:bg-white text-slate-500 hover:text-rose-500 shadow-sm flex items-center justify-center transition" title="ลบเมนู">
+              <i data-lucide="trash-2" class="w-3 h-3"></i>
             </button>
           </div>
         </div>
-      `;
-      }).join('');
+        <div class="p-2.5 flex-1 flex flex-col cursor-pointer" onclick="openEditMenuIdea('${item.id}')">
+          <div class="font-semibold text-xs text-slate-800 line-clamp-1 mb-1.5 group-hover:text-brand-700 transition">${escapeHTML(item.name)}</div>
+          <div class="flex flex-wrap gap-1 mt-auto">${ingHTML}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
 
       if (window.lucide) lucide.createIcons();
     }
